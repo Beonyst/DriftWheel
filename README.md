@@ -16,7 +16,9 @@ DriftWheel сглаживает прокрутку колеса мыши. В р�
 
 **Установщик** уже содержит .NET 8. Запустите EXE, ознакомьтесь с [политикой конфиденциальности](installer/Privacy.txt) и выберите папку. Интернет и права администратора для установки не нужны. Установщик без цифровой подписи. SHA-256 опубликован в релизе. Для удаления выйдите из DriftWheel через значок в трее и удалите программу через параметры Windows. Настройки сохранятся.
 
-**ZIP без установки** требует [.NET Desktop Runtime 8 x64](https://dotnet.microsoft.com/download/dotnet/8.0). Распакуйте архив целиком и запустите **DriftWheel.exe**.
+**Автозагрузка** включена по умолчанию в установщике с версии 1.0.1. Оставьте флажок «Запускать DriftWheel при входе в Windows», чтобы после перезагрузки и входа в свою учётную запись DriftWheel запускался в трее с сохранённым профилем. Для отключения откройте «Параметры» → «Приложения» → «Автозагрузка» или повторите установку со снятым флажком. Удаление приложения убирает ярлык из автозагрузки.
+
+**ZIP без установки** не меняет автозагрузку и требует [.NET Desktop Runtime 8 x64](https://dotnet.microsoft.com/download/dotnet/8.0). Распакуйте архив целиком и запустите **DriftWheel.exe**.
 
 При обычном запуске окно не открывается. В области уведомлений появится синий круг с бирюзовой волной. Проверьте также скрытые значки.
 
@@ -172,7 +174,7 @@ dotnet run --project Linux -- /dev/input/eventN ./config.json
 
 DriftWheel smooths mouse wheel scrolling. Tune acceleration and deceleration for each axis, switch profiles and override settings for individual apps.
 
-1. [Download the Windows x64 installer](https://github.com/Beonyst/DriftWheel/releases/latest/download/01-DriftWheel-Setup-x64.exe). It includes .NET 8 and installs offline for your account. The installer is unsigned. Check its SHA-256 against the release.
+1. [Download the Windows x64 installer](https://github.com/Beonyst/DriftWheel/releases/latest/download/01-DriftWheel-Setup-x64.exe). It includes .NET 8 and installs offline for your account. The installer is unsigned. Check its SHA-256 against the release. Starting with installer 1.0.1, **Start DriftWheel when I sign in to Windows** is selected by default. This adds a shortcut to your Startup folder. Clear the option during setup or disable DriftWheel under Settings → Apps → Startup. Uninstalling removes the shortcut.
 2. For portable use, install the [.NET 8 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0), [download the Windows ZIP](https://github.com/Beonyst/DriftWheel/releases/latest/download/DriftWheel-win-x64.zip), extract the entire folder and run **DriftWheel.exe**. Look for a blue icon with a turquoise wave in the notification area.
 3. Double-click the icon to edit curves and test a scroll step. Save to apply changes. Right-click to switch profiles or exit. Press **Ctrl+Alt+P** to pause or resume.
 

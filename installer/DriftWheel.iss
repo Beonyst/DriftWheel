@@ -1,8 +1,8 @@
 ﻿[Setup]
 AppId=Beonyst.DriftWheel
 AppName=DriftWheel
-AppVersion=1.0.0
-VersionInfoVersion=1.0.0.0
+AppVersion=1.0.1
+VersionInfoVersion=1.0.1.0
 AppPublisher=Beonyst
 AppPublisherURL=https://github.com/Beonyst/DriftWheel
 AppSupportURL=https://github.com/Beonyst/DriftWheel/issues
@@ -40,7 +40,12 @@ english.WizardLicense=Privacy policy
 english.LicenseLabel3=Review the privacy policy and changes to Windows.
 english.FinishedLabel=Double-click the DriftWheel tray icon to edit scrolling settings. Press Ctrl+Alt+P to pause or resume.
 
+[CustomMessages]
+russian.StartAtLogin=Запускать DriftWheel при входе в Windows
+english.StartAtLogin=Start DriftWheel when I sign in to Windows
+
 [Tasks]
+Name: autostart; Description: "{cm:StartAtLogin}"
 Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
@@ -48,7 +53,11 @@ Source: "..\dist\setup\payload\*"; DestDir: "{app}"; Flags: ignoreversion recurs
 Source: "..\LICENSE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Privacy.txt"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+Type: files; Name: "{userstartup}\DriftWheel.lnk"; Tasks: not autostart
+
 [Icons]
+Name: "{userstartup}\DriftWheel"; Filename: "{app}\DriftWheel.exe"; WorkingDir: "{app}"; Tasks: autostart
 Name: "{userprograms}\DriftWheel"; Filename: "{app}\DriftWheel.exe"
 Name: "{userdesktop}\DriftWheel"; Filename: "{app}\DriftWheel.exe"; Tasks: desktopicon
 
