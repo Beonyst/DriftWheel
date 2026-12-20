@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>DriftWheel Probe</title>
+<style>body{height:40000px;background:repeating-linear-gradient(#edf4fa,#fff 78px,#457 80px);margin:0}pre{position:fixed;top:8%;left:5%;background:#102848;color:white;padding:25px;font:18px monospace}</style>
+<pre id="stats">DriftWheel Probe | Scroll here</pre>
+<script>
+let runs=[],r
+function draw(){
+ document.title='DriftWheel Probe | '+runs.slice(-4).map(s=>[s.n,s.sum.toFixed(1),Math.round(s.end-s.start),s.frames,s.move].join('/')).join(' | ')
+ stats.textContent='DriftWheel Probe | Y='+scrollY+'\nwheel   sum(px)   peak    duration(ms)   frames   moved(px)\n'+runs.slice(-8).map(s=>[s.n,s.sum.toFixed(1),s.peak.toFixed(1),Math.round(s.end-s.start),s.frames,s.move].map(v=>String(v).padEnd(10)).join('')).join('\n')
+}
+onwheel=e=>{
+ let t=performance.now()
+ if(!r||t-r.end>900){r={start:t,n:0,sum:0,peak:0,y:scrollY,frames:0,move:0};runs.push(r)}
+ r.end=t;r.n++;r.sum+=e.deltaY;r.peak=Math.max(r.peak,Math.abs(e.deltaY));draw()
+}
+onscroll=()=>{if(r){r.frames++;r.move=scrollY-r.y;draw()}}
+</script>

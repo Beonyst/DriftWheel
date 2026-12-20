@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><title>DriftWheel Preview</title>
+<style>
+body{margin:5vh auto;width:min(760px,90%);font:18px system-ui;color:#172444}
+#strip{height:56vh;overflow:auto;background:repeating-linear-gradient(#edf4fa,#fff 78px,#457 80px);background-attachment:local}
+#strip div{height:80px;text-align:center;line-height:80px}
+</style>
+<h1>DriftWheel · проверка траектории</h1>
+<p>Три одиночных шага и серия из трёх. Масштаб для проверки — 1 пиксель на единицу колеса. Это воспроизведение без системного хука.</p>
+<p id="result">Ожидание trace.js</p><section id="strip"></section>
+<script src="trace.js"></script>
+<script>
+const panel=document.querySelector('#strip'), output=document.querySelector('#result')
+for(let i=0;i<32;i++)panel.appendChild(document.createElement('div')).textContent=i
+let first,index=0,frames=0,prior=0,checkpoints=[],monotone=true
+function render(t){
+ first??=t
+ while(index<trace.length && trace[index][0]<=t-first){
+   panel.scrollTop+=trace[index++][1]
+   if(index===trace.length || trace[index][0]-trace[index-1][0]>500)checkpoints.push(panel.scrollTop)
+ }
+ if(panel.scrollTop!==prior)frames++
+ monotone &&= panel.scrollTop>=prior
+ prior=panel.scrollTop
+ output.textContent=prior+' px · кадров с движением: '+frames
+ if(index<trace.length) requestAnimationFrame(render)
+ else {
+   const pass=monotone && checkpoints.join(',')==='120,240,360,720' && frames>6
+   document.title='DriftWheel Preview '+(pass?'PASS':'FAIL')+' '+checkpoints.join('/')+' px · '+frames+' frames'
+   output.textContent=document.title
+ }
+}
+requestAnimationFrame(render)
+</script>

@@ -1,0 +1,124 @@
+{
+  "active": "default",
+  "hotkey": "Ctrl\u002BAlt\u002BP",
+  "games_blacklist": [
+    "example-game.exe"
+  ],
+  "skip_fullscreen": true,
+  "detect_games": true,
+  "profiles": {
+    "default": {
+      "mouse": {
+        "accel_time": 36,
+        "decel_tau": 85,
+        "max_speed": 4800,
+        "step_multiplier": 1,
+        "easing": "ease_out_cubic",
+        "x1": 0.2,
+        "y1": 0.65,
+        "x2": 0.4,
+        "y2": 1
+      },
+      "touchpad": {
+        "accel_time": 10,
+        "decel_tau": 26,
+        "max_speed": 4800,
+        "step_multiplier": 1,
+        "easing": "ease_out_cubic",
+        "x1": 0.2,
+        "y1": 0.65,
+        "x2": 0.4,
+        "y2": 1
+      },
+      "horizontal": {
+        "accel_time": 36,
+        "decel_tau": 85,
+        "max_speed": 4800,
+        "step_multiplier": 1,
+        "easing": "ease_out_cubic",
+        "x1": 0.2,
+        "y1": 0.65,
+        "x2": 0.4,
+        "y2": 1
+      },
+      "touchpad_horizontal": {
+        "accel_time": 10,
+        "decel_tau": 26,
+        "max_speed": 4800,
+        "step_multiplier": 1,
+        "easing": "ease_out_cubic",
+        "x1": 0.2,
+        "y1": 0.65,
+        "x2": 0.4,
+        "y2": 1
+      },
+      "shift_horizontal": true,
+      "scroll_enabled": true,
+      "horizontal_enabled": true,
+      "apps": {
+        "excel.exe": {
+          "scroll_enabled": true,
+          "multiplier": 1.2,
+          "inertia": 75,
+          "horizontal": true
+        },
+        "example.exe": {
+          "scroll_enabled": false,
+          "multiplier": null,
+          "inertia": null,
+          "horizontal": null
+        }
+      }
+    },
+    "soft": {
+      "mouse": {
+        "accel_time": 60,
+        "decel_tau": 145,
+        "max_speed": 4800,
+        "step_multiplier": 1,
+        "easing": "ease_out_cubic",
+        "x1": 0.2,
+        "y1": 0.65,
+        "x2": 0.4,
+        "y2": 1
+      },
+      "touchpad": {
+        "accel_time": 10,
+        "decel_tau": 26,
+        "max_speed": 4800,
+        "step_multiplier": 1,
+        "easing": "ease_out_cubic",
+        "x1": 0.2,
+        "y1": 0.65,
+        "x2": 0.4,
+        "y2": 1
+      },
+      "horizontal": {
+        "accel_time": 36,
+        "decel_tau": 85,
+        "max_speed": 4800,
+        "step_multiplier": 1,
+        "easing": "ease_out_cubic",
+        "x1": 0.2,
+        "y1": 0.65,
+        "x2": 0.4,
+        "y2": 1
+      },
+      "touchpad_horizontal": {
+        "accel_time": 10,
+        "decel_tau": 26,
+        "max_speed": 4800,
+        "step_multiplier": 1,
+        "easing": "ease_out_cubic",
+        "x1": 0.2,
+        "y1": 0.65,
+        "x2": 0.4,
+        "y2": 1
+      },
+      "shift_horizontal": true,
+      "scroll_enabled": true,
+      "horizontal_enabled": true,
+      "apps": {}
+    }
+  }
+}
