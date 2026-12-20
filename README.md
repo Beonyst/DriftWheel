@@ -1,6 +1,7 @@
 # DriftWheel для Windows 10/11 x64
 
 [![Latest release](https://img.shields.io/github/v/release/Beonyst/DriftWheel)](https://github.com/Beonyst/DriftWheel/releases/latest)
+[![Windows x64](.github/windows-x64.svg)](https://github.com/Beonyst/DriftWheel/releases/latest/download/01-DriftWheel-Setup-x64.exe)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md)
 
 <a id="russian"></a>
