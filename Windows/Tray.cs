@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 namespace DriftWheel;
 
 internal sealed class Tray : ApplicationContext
@@ -13,28 +12,12 @@ internal sealed class Tray : ApplicationContext
     Config config;
     Editor? editor;
     readonly Icon logo;
-    [DllImport("user32")] static extern bool DestroyIcon(nint icon);
-    static Icon Logo()
-    {
-        using var b = new Bitmap(64, 64);
-        using var g = Graphics.FromImage(b);
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        g.FillEllipse(Brushes.MidnightBlue, 1, 1, 62, 62);
-        using var pen = new Pen(Color.Turquoise, 7);
-        g.DrawBezier(pen, 10, 42, 35, 42, 24, 20, 54, 20);
-        nint handle = b.GetHicon();
-        using var shared = Icon.FromHandle(handle);
-        var copy = (Icon)shared.Clone();
-        DestroyIcon(handle);
-        return copy;
-    }
-
     internal Tray(string path, bool smoke, EventWaitHandle settings)
     {
         file = path;
         config = Config.Load(file);
         if (smoke) config.Current.ScrollEnabled = false;
-        logo = Logo();
+        logo = new Icon(typeof(Tray), "DriftWheel.ico");
         icon.Icon = logo;
         icon.ContextMenuStrip = menu;
         icon.DoubleClick += (_, _) => Open();
@@ -56,7 +39,7 @@ internal sealed class Tray : ApplicationContext
         timer.Start();
         if (smoke)
         {
-            var form = new Editor(Config.Load(file), Save);
+            var form = new Editor(Config.Load(file), Save) { Icon = logo };
             form.CreateControl();
             using var bmp = new Bitmap(form.Width, form.Height);
             form.DrawToBitmap(bmp, form.ClientRectangle);
@@ -97,7 +80,7 @@ internal sealed class Tray : ApplicationContext
     {
         if (editor == null)
         {
-            editor = new Editor(Config.Load(file), Save);
+            editor = new Editor(Config.Load(file), Save) { Icon = logo };
             editor.FormClosed += (_, _) => editor = null;
             editor.Show();
         }

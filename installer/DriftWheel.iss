@@ -1,8 +1,8 @@
 ﻿[Setup]
 AppId=Beonyst.DriftWheel
 AppName=DriftWheel
-AppVersion=1.0.1
-VersionInfoVersion=1.0.1.0
+AppVersion=1.0.2
+VersionInfoVersion=1.0.2.0
 AppPublisher=Beonyst
 AppPublisherURL=https://github.com/Beonyst/DriftWheel
 AppSupportURL=https://github.com/Beonyst/DriftWheel/issues
@@ -20,7 +20,8 @@ AllowUNCPath=no
 AllowRootDirectory=no
 LicenseFile=Privacy.txt
 OutputDir=..\dist\setup
-OutputBaseFilename=01-DriftWheel-Setup-x64
+OutputBaseFilename=DriftWheel-Setup-x64
+SetupIconFile=..\Windows\DriftWheel.ico
 Compression=lzma2/fast
 SolidCompression=yes
 UninstallDisplayIcon={app}\DriftWheel.exe
