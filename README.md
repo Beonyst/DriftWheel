@@ -9,11 +9,15 @@
 
 DriftWheel сглаживает прокрутку колеса мыши. В редакторе можно настроить разгон и торможение отдельно для каждой оси, переключать профили и задавать исключения для приложений.
 
-**[Скачать для Windows x64](https://github.com/Beonyst/DriftWheel/releases/latest/download/DriftWheel-win-x64.zip)** · [Все сборки и контрольные суммы](https://github.com/Beonyst/DriftWheel/releases/latest) · [Пример настроек](config.example.json)
+**[Скачать установщик Windows x64](https://github.com/Beonyst/DriftWheel/releases/latest/download/01-DriftWheel-Setup-x64.exe)** · [ZIP без установки](https://github.com/Beonyst/DriftWheel/releases/latest/download/DriftWheel-win-x64.zip) · [Все сборки и контрольные суммы](https://github.com/Beonyst/DriftWheel/releases/latest) · [Пример настроек](config.example.json)
 
 ## Запуск в Windows
 
-Распакуйте архив целиком и запустите **DriftWheel.exe**. Нужен [.NET Desktop Runtime 8 x64](https://dotnet.microsoft.com/download/dotnet/8.0). Установка в систему и права администратора не нужны. При обычном запуске окно не открывается. В области уведомлений появится синий круг с бирюзовой волной. Проверьте также скрытые значки.
+**Установщик** уже содержит .NET 8. Запустите EXE, ознакомьтесь с [политикой конфиденциальности](installer/Privacy.txt) и выберите папку. Интернет и права администратора для установки не нужны. Установщик без цифровой подписи. SHA-256 опубликован в релизе. Для удаления выйдите из DriftWheel через значок в трее и удалите программу через параметры Windows. Настройки сохранятся.
+
+**ZIP без установки** требует [.NET Desktop Runtime 8 x64](https://dotnet.microsoft.com/download/dotnet/8.0). Распакуйте архив целиком и запустите **DriftWheel.exe**.
+
+При обычном запуске окно не открывается. В области уведомлений появится синий круг с бирюзовой волной. Проверьте также скрытые значки.
 
 - Двойной щелчок открывает настройки. Выберите устройство и ось, перетащите оранжевые точки или выберите кривую, нажмите «Пробный шаг», затем «Сохранить». Изменения вступят в силу без перезапуска. Закрытие крестиком отменяет правки.
 - Правая кнопка открывает меню. В нём доступны пауза, выбор профиля, редактор, открытие и повторное чтение JSON, выход. Сначала закройте редактор перед сменой профиля или ручной правкой файла.
@@ -33,6 +37,8 @@ dotnet publish Windows -c Release -o dist/DriftWheel
 ```
 
 Для проверки запуска закройте обычный экземпляр и выполните `dotnet Windows/bin/Release/net8.0-windows/DriftWheel.dll --smoke`. Приложение использует временный конфиг, отключает преобразование, устанавливает хук, регистрирует хоткей, рисует редактор в память и завершает работу примерно через 14 секунд. Код 0 означает успешный запуск, 1 — ошибку, 2 — занятый экземпляр. Для создания примера в **новом** файле вместо --smoke можно передать `--example my-example.json` (перезаписывает целевой файл).
+
+Для сборки установщика добавьте ISCC.exe из Inno Setup 6 в PATH и выполните `./installer/build.ps1` в PowerShell из корня проекта. Результат появится в `dist/setup`.
 
 ## Архитектура и порядок реализации
 
@@ -165,8 +171,8 @@ dotnet run --project Linux -- /dev/input/eventN ./config.json
 
 DriftWheel smooths mouse wheel scrolling. Tune acceleration and deceleration for each axis, switch profiles and override settings for individual apps.
 
-1. Install the [.NET 8 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/8.0).
-2. [Download the Windows ZIP](https://github.com/Beonyst/DriftWheel/releases/latest/download/DriftWheel-win-x64.zip), extract the entire folder and run **DriftWheel.exe**. Look for a blue icon with a turquoise wave in the notification area.
+1. [Download the Windows x64 installer](https://github.com/Beonyst/DriftWheel/releases/latest/download/01-DriftWheel-Setup-x64.exe). It includes .NET 8 and installs offline for your account. The installer is unsigned. Check its SHA-256 against the release.
+2. For portable use, install the [.NET 8 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0), [download the Windows ZIP](https://github.com/Beonyst/DriftWheel/releases/latest/download/DriftWheel-win-x64.zip), extract the entire folder and run **DriftWheel.exe**. Look for a blue icon with a turquoise wave in the notification area.
 3. Double-click the icon to edit curves and test a scroll step. Save to apply changes. Right-click to switch profiles or exit. Press **Ctrl+Alt+P** to pause or resume.
 
 Hold Shift to scroll horizontally. Ctrl and Alt wheel shortcuts pass through. Settings live in `%APPDATA%\DriftWheel\config.json`. See the [example](config.example.json).

@@ -1,0 +1,13 @@
+﻿DriftWheel 1.0.0
+
+Программа обрабатывает события колеса мыши и определяет активное приложение, чтобы применять выбранный профиль. Обработка выполняется на компьютере. DriftWheel не отправляет события ввода, настройки или журналы разработчику.
+
+Настройки и диагностический журнал хранятся в %APPDATA%\DriftWheel. Журнал может содержать локальные пути и сведения об ошибках. Проверьте его перед публикацией.
+
+Мастер установит приложение со средой .NET для текущего пользователя, добавит ярлык в меню «Пуск» и, по желанию, на рабочий стол. Автозапуск не включается. Перед обновлением или удалением выберите «Выход» в меню значка DriftWheel. Удаление через параметры Windows сохраняет настройки и журнал.
+
+Privacy and installation
+
+DriftWheel processes wheel events and identifies the foreground application locally to apply your profile. It does not send input, settings or logs to the developer. Settings and diagnostic logs remain in %APPDATA%\DriftWheel after uninstall. Review logs for local paths and error details before sharing.
+
+Setup installs the app and its private .NET runtime for your account, with a Start menu shortcut and an optional desktop shortcut. It does not enable automatic startup. Exit DriftWheel from the tray before updating or uninstalling through Windows Settings.
