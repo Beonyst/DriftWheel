@@ -5,7 +5,7 @@ internal sealed class Editor : Form
     readonly ComboBox device = new(), curve = new();
     readonly NumericUpDown[] fields = new NumericUpDown[4];
     readonly Graph graph = new();
-    readonly Profile profile;
+    Profile profile;
     bool binding;
     Motion Current => device.SelectedIndex switch
     {
@@ -21,7 +21,8 @@ internal sealed class Editor : Form
         Text = "DriftWheel   /   " + config.Active;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        ClientSize = new Size(780, 510);
+        ClientSize = new Size(780, 604);
+        AutoScroll = true;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         BackColor = Color.FromArgb(244, 247, 251);
@@ -38,7 +39,7 @@ internal sealed class Editor : Form
         device.Items.AddRange(["Мышь · вертикаль", "Мышь · горизонталь", "Тачпад · вертикаль", "Тачпад · горизонталь"]);
         curve.Items.AddRange(["Линейная", "Кубическая", "Пятая степень", "Пружина", "Своя кривая Безье"]);
         Put(device, 280, 24, 475);
-        Put(graph, 280, 75, 475, 345);
+        Put(graph, 280, 75, 475, 440);
         Put(new Label { Text = "Разгон" }, 24, 74, 230, 22);
         Put(curve, 24, 98, 230);
         string[] labels = ["Время разгона, мс", "Затухание τ, мс", "Скорость, ед/с", "Множитель шага"];
@@ -60,29 +61,47 @@ internal sealed class Editor : Form
         Put(shift, 24, 409, 230);
         shift.CheckedChanged += (_, _) => profile.ShiftHorizontal = shift.Checked;
         var preview = new Button { Text = "Пробный шаг" };
-        Put(preview, 280, 444, 180, 42);
+        Put(preview, 360, 538, 180, 42);
         preview.Click += (_, _) => graph.Play();
         var apply = new Button { Text = "Сохранить", BackColor = Color.FromArgb(31, 83, 187), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-        Put(apply, 575, 444, 180, 42);
+        Put(apply, 575, 538, 180, 42);
         apply.Click += (_, _) =>
         {
             try { save(config); Close(); } catch (Exception ex) { MessageBox.Show(ex.Message); }
         };
-        device.SelectedIndexChanged += (_, _) =>
+        void LoadMotion()
         {
             binding = true;
             var m = Current;
             double[] values = [m.AccelTime, m.DecelTau, m.MaxSpeed, m.StepMultiplier];
             for (int i = 0; i < 4; i++) fields[i].Value = (decimal)values[i];
             curve.SelectedIndex = (int)m.Easing;
-            graph.Motion = m;
-            graph.Invalidate();
+            ConfigurePreview();
             binding = false;
+        }
+        var reset = new Button { Text = "Вернуть к заводским настройкам" };
+        Put(reset, 24, 538, 314, 42);
+        reset.Click += (_, _) =>
+        {
+            if (MessageBox.Show(this,
+                "Сбросить все профили, исключения и горячую клавишу?\n\n" +
+                "Изменения вступят в силу после нажатия «Сохранить». Чтобы отменить сброс, закройте окно без сохранения.",
+                "Заводские настройки", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            config = new Config();
+            profile = config.Current;
+            Text = "DriftWheel   /   " + config.Active;
+            shift.Checked = profile.ShiftHorizontal;
+            LoadMotion();
         };
+        device.SelectedIndexChanged += (_, _) => LoadMotion();
         graph.Custom = () => curve.SelectedIndex = (int)Curve.CustomBezier;
         curve.SelectedIndexChanged += (_, _) => Changed();
         device.SelectedIndex = 0;
     }
+
+    void ConfigurePreview() =>
+        graph.Configure(Current, device.SelectedIndex is 1 or 3, device.SelectedIndex >= 2);
 
     void Changed()
     {
@@ -93,6 +112,6 @@ internal sealed class Editor : Form
         m.MaxSpeed = (double)fields[2].Value;
         m.StepMultiplier = (double)fields[3].Value;
         m.Easing = (Curve)curve.SelectedIndex;
-        graph.Invalidate();
+        ConfigurePreview();
     }
 }

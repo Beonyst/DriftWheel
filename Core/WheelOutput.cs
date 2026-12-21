@@ -7,7 +7,7 @@ public sealed class WheelOutput
     readonly ScrollEngine engine = new();
     int carry, direction;
     bool discrete;
-    double remaining;
+    double sinceSend;
 
     /// <summary>True while motion or unsent units remain.</summary>
     public bool Busy => engine.Busy || carry != 0;
@@ -17,7 +17,7 @@ public sealed class WheelOutput
     {
         engine.Reset();
         carry = direction = 0;
-        remaining = 0;
+        sinceSend = 0;
     }
 
     /// <summary>Retain high resolution for precision devices and sub-notch input.</summary>
@@ -27,22 +27,20 @@ public sealed class WheelOutput
         if (direction != Math.Sign(delta)) Reset();
         direction = Math.Sign(delta);
         discrete = !touchpad && delta % 120 == 0;
-        remaining += delta * motion.StepMultiplier;
         engine.Push(delta, motion, discrete ? Packet * Math.Abs(delta / 120) : 0);
     }
 
-    /// <summary>Round accumulated motion to the nearest packet and flush the exact remainder.</summary>
+    /// <summary>Batch fast motion, but never wait for a full packet at low speed.</summary>
     public int Tick(double ms)
     {
+        if (!Busy || ms <= 0) return 0;
+        sinceSend += ms;
         carry += engine.Tick(ms);
+        if (carry == 0) return 0;
+        if (discrete && engine.Busy && Math.Abs(carry) < Packet && sinceSend < 8) return 0;
         int send = carry;
-        if (discrete && engine.Busy)
-        {
-            int packets = Math.Min((Math.Abs(carry) + 3) / Packet, (int)(Math.Abs(remaining) / Packet));
-            send = direction * packets * Packet;
-        }
-        carry -= send;
-        remaining -= send;
+        carry = 0;
+        sinceSend = 0;
         return send;
     }
 }

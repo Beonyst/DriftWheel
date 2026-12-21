@@ -53,10 +53,12 @@ public class Tests
     {
         var wheel = new WheelOutput();
         var trace = new List<int[]>();
-        foreach (int start in new[] { 0, 900, 1800, 2700, 2760, 2820 })
-            for (int t = start; t < start + (start is 2700 or 2760 ? 60 : 900); t += 3)
+        var mouse = new Config().Current.Mouse;
+        int[] starts = [0, 1200, 2400, 3600, 3660, 3720];
+        foreach (var (start, end) in starts.Zip(starts.Skip(1).Append(4920)))
+            for (int t = start; t < end; t += 3)
             {
-                if (t == start) wheel.Push(120, new(), false);
+                if (t == start) wheel.Push(120, mouse, false);
                 int step = wheel.Tick(3);
                 if (step != 0) trace.Add([t + 3, step]);
             }
@@ -78,8 +80,40 @@ public class Tests
         var packets = Enumerable.Range(0, 300).Select(_ => wheel.Tick(3)).Where(x => x != 0).ToArray();
         Assert.All(packets, x => Assert.True(x < 0));
         Assert.Equal(-distance, packets.Sum());
-        if (factor == 1) Assert.Equal(Enumerable.Repeat(-8, 15), packets);
+        if (factor == 1) Assert.Equal(-8, packets[0]);
         Assert.False(wheel.Busy);
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(3, 1.05)]
+    [InlineData(4, 1)]
+    [InlineData(3, 1)]
+    public void NoLatePacket(int dt, double factor)
+    {
+        var wheel = new WheelOutput();
+        wheel.Push(120, new Motion { StepMultiplier = factor }, false);
+        var ticks = new List<(int Time, int Units)>();
+        for (int time = dt; time <= 1000; time += dt)
+        {
+            int amount = wheel.Tick(dt);
+            if (amount != 0) ticks.Add((time, amount));
+        }
+        Assert.Equal(120 * factor, ticks.Sum(t => t.Units));
+        Assert.All(ticks.TakeLast(4), t => Assert.Equal(1, t.Units));
+        Assert.InRange(ticks[^1].Time - ticks[^2].Time, 1, 45);
+        Assert.True(ticks[^1].Time < 320);
+    }
+
+    [Fact]
+    public void TailJoinsSmoothlyAndStops()
+    {
+        var e = new ScrollEngine();
+        e.Push(120, new Motion { AccelTime = 40, DecelTau = 100 });
+        double V(double t) => e.PreviewSpeed(t);
+        Assert.Equal(V(140) - V(139.999), V(140.001) - V(140), 6);
+        Assert.Equal(0, V(440));
+        Assert.Equal(0, V(500));
     }
 
     [Fact]
@@ -213,6 +247,25 @@ public class Tests
         Assert.Same(p.Mouse, p.Resolve("b", false, false));
         p.Apps["b"] = new(false);
         Assert.Null(p.Resolve("b", false, false));
+    }
+
+    [Fact]
+    public void FactoryVerticalMouse()
+    {
+        var config = new Config();
+        var mouse = config.Current.Mouse;
+        Assert.Equal(200, mouse.DecelTau);
+        Assert.Equal(Curve.CustomBezier, mouse.Easing);
+        Assert.Equal(85, config.Current.Horizontal.DecelTau);
+        Assert.Equal(26, config.Current.Touchpad.DecelTau);
+        Assert.Equal(145, config.Profiles["soft"].Mouse.DecelTau);
+        var wheel = new WheelOutput();
+        wheel.Push(120, mouse, false);
+        var packets = Enumerable.Range(0, 300).Select(_ => wheel.Tick(3)).Where(x => x != 0).ToArray();
+        Assert.Equal(120, packets.Sum());
+        Assert.Equal(8, packets[0]);
+        Assert.All(packets.TakeLast(4), value => Assert.Equal(1, value));
+        Assert.False(wheel.Busy);
     }
 
     [Fact]

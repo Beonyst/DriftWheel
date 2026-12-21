@@ -69,7 +69,18 @@ public sealed class Config
     public bool DetectGames { get; set; } = true;
     public Dictionary<string, Profile> Profiles { get; set; } = new()
     {
-        ["default"] = new(),
+        ["default"] = new()
+        {
+            Mouse = new()
+            {
+                DecelTau = 200,
+                Easing = Curve.CustomBezier,
+                X1 = 0.5552940964698792,
+                Y1 = 0.28282827138900757,
+                X2 = 0,
+                Y2 = 0.5252525210380554
+            }
+        },
         ["soft"] = new() { Mouse = new() { AccelTime = 60, DecelTau = 145 } }
     };
     [JsonIgnore] public Profile Current => Profiles[Active];

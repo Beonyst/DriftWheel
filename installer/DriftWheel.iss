@@ -1,8 +1,8 @@
 ﻿[Setup]
 AppId=Beonyst.DriftWheel
 AppName=DriftWheel
-AppVersion=1.0.2
-VersionInfoVersion=1.0.2.0
+AppVersion=1.0.3
+VersionInfoVersion=1.0.3.0
 AppPublisher=Beonyst
 AppPublisherURL=https://github.com/Beonyst/DriftWheel
 AppSupportURL=https://github.com/Beonyst/DriftWheel/issues

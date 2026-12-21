@@ -4,6 +4,9 @@ namespace DriftWheel;
 public sealed class ScrollEngine
 {
     const int N = 128;
+    // At one tau, join the exponential to a cubic with matching value and slope.
+    // Its integral over the final three taus is 3/(4e).
+    const double TailArea = 1 - .25 / Math.E;
     readonly double[] area = new double[N + 1];
     readonly List<(double Age, double Amount)> pulses = new();
     double pending, remainder;
@@ -74,15 +77,22 @@ public sealed class ScrollEngine
     public double PreviewSpeed(double ms)
     {
         var m = motion!;
-        double shape = ms < m.AccelTime ? Ease(m, ms / m.AccelTime) : Math.Exp((m.AccelTime - ms) / m.DecelTau);
-        return 120000 * m.StepMultiplier * shape / (area[N] + m.DecelTau);
+        double u = (ms - m.AccelTime) / m.DecelTau;
+        double shape = u < 0 ? Ease(m, ms / m.AccelTime) :
+            u <= 1 ? Math.Exp(-u) : Math.Pow(Math.Max(0, (4 - u) / 3), 3) / Math.E;
+        return 120000 * m.StepMultiplier * shape / (area[N] + TailArea * m.DecelTau);
     }
 
     double Fraction(double t, Motion m)
     {
-        double total = area[N] + m.DecelTau;
+        double total = area[N] + TailArea * m.DecelTau;
         if (t >= m.AccelTime)
-            return 1 - m.DecelTau * Math.Exp((m.AccelTime - t) / m.DecelTau) / total;
+        {
+            double u = (t - m.AccelTime) / m.DecelTau;
+            double left = u <= 1 ? Math.Exp(-u) - .25 / Math.E :
+                .75 / Math.E * Math.Pow((4 - u) / 3, 4);
+            return 1 - m.DecelTau * left / total;
+        }
         double index = t * N / m.AccelTime;
         int i = Math.Min(N - 1, (int)index);
         return (area[i] + (area[i + 1] - area[i]) * (index - i)) / total;
@@ -97,7 +107,7 @@ public sealed class ScrollEngine
         {
             var (age, amount) = pulses[i];
             double t = age + ms;
-            bool end = t >= m.AccelTime + 8 * m.DecelTau;
+            bool end = t >= m.AccelTime + 4 * m.DecelTau;
             pending += amount * ((end ? 1 : Fraction(t, m)) - Fraction(age, m));
             if (end) pulses.RemoveAt(i); else pulses[i] = (t, amount);
         }
