@@ -1,117 +1,241 @@
+using System.Diagnostics;
 namespace DriftWheel;
 
-internal sealed class Editor : Form
+internal sealed partial class Editor : Form
 {
-    readonly ComboBox device = new(), curve = new();
-    readonly NumericUpDown[] fields = new NumericUpDown[4];
-    readonly Graph graph = new();
-    Profile profile;
-    bool binding;
-    Motion Current => device.SelectedIndex switch
-    {
-        1 => profile.Horizontal,
-        2 => profile.Touchpad,
-        3 => profile.TouchpadHorizontal,
-        _ => profile.Mouse
-    };
+    enum Page { Motion, Profiles, Settings }
+    Config draft;
+    readonly Action<Config> save;
+    readonly Action exit;
+    string selected;
+    int device;
+    Appearance ui;
+    Page page;
+    Panel body = null!;
+    Profile Profile => draft.Profiles[selected];
+    string T(string ru, string en) => ui.T(ru, en);
+    readonly Font heading, title;
 
-    internal Editor(Config config, Action<Config> save)
+    internal Editor(Config config, Action<Config> save, Action? exit = null)
     {
-        profile = config.Current;
-        Text = "DriftWheel   /   " + config.Active;
-        AutoScaleMode = AutoScaleMode.Dpi;
-        AutoScaleDimensions = new SizeF(96, 96);
-        ClientSize = new Size(780, 604);
+        draft = config;
+        this.save = save;
+        this.exit = exit ?? Close;
+        selected = config.Active;
+        ui = Appearance.From(config);
+        AutoScaleMode = AutoScaleMode.None;
         AutoScroll = true;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
-        BackColor = Color.FromArgb(244, 247, 251);
-        ForeColor = Color.FromArgb(24, 38, 64);
         Font = new Font("Segoe UI", 10);
-        StartPosition = FormStartPosition.CenterScreen;
-        void Put(Control c, int x, int y, int w, int h = 30)
-        {
-            c.SetBounds(x, y, w, h);
-            Controls.Add(c);
-        }
-        Put(new Label { Text = "DriftWheel", Font = new Font("Segoe UI", 18, FontStyle.Bold) }, 24, 16, 230, 44);
-        device.DropDownStyle = curve.DropDownStyle = ComboBoxStyle.DropDownList;
-        device.Items.AddRange(["Мышь · вертикаль", "Мышь · горизонталь", "Тачпад · вертикаль", "Тачпад · горизонталь"]);
-        curve.Items.AddRange(["Линейная", "Кубическая", "Пятая степень", "Пружина", "Своя кривая Безье"]);
-        Put(device, 280, 24, 475);
-        Put(graph, 280, 75, 475, 440);
-        Put(new Label { Text = "Разгон" }, 24, 74, 230, 22);
-        Put(curve, 24, 98, 230);
-        string[] labels = ["Время разгона, мс", "Затухание τ, мс", "Скорость, ед/с", "Множитель шага"];
-        decimal[] min = [1, 1, 120, .05m], max = [1000, 2000, 60000, 10];
-        for (int i = 0; i < 4; i++)
-        {
-            Put(new Label { Text = labels[i] }, 24, 145 + i * 64, 235, 23);
-            var field = fields[i] = new NumericUpDown
-            {
-                Minimum = min[i],
-                Maximum = max[i],
-                DecimalPlaces = 2,
-                Increment = i == 3 ? .05m : i == 2 ? 100 : 1
-            };
-            Put(field, 24, 169 + i * 64, 230);
-            field.ValueChanged += (_, _) => Changed();
-        }
-        var shift = new CheckBox { Text = "Shift → горизонталь", Checked = profile.ShiftHorizontal };
-        Put(shift, 24, 409, 230);
-        shift.CheckedChanged += (_, _) => profile.ShiftHorizontal = shift.Checked;
-        var preview = new Button { Text = "Пробный шаг" };
-        Put(preview, 360, 538, 180, 42);
-        preview.Click += (_, _) => graph.Play();
-        var apply = new Button { Text = "Сохранить", BackColor = Color.FromArgb(31, 83, 187), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-        Put(apply, 575, 538, 180, 42);
-        apply.Click += (_, _) =>
-        {
-            try { save(config); Close(); } catch (Exception ex) { MessageBox.Show(ex.Message); }
-        };
-        void LoadMotion()
-        {
-            binding = true;
-            var m = Current;
-            double[] values = [m.AccelTime, m.DecelTau, m.MaxSpeed, m.StepMultiplier];
-            for (int i = 0; i < 4; i++) fields[i].Value = (decimal)values[i];
-            curve.SelectedIndex = (int)m.Easing;
-            ConfigurePreview();
-            binding = false;
-        }
-        var reset = new Button { Text = "Вернуть к заводским настройкам" };
-        Put(reset, 24, 538, 314, 42);
-        reset.Click += (_, _) =>
-        {
-            if (MessageBox.Show(this,
-                "Сбросить все профили, исключения и горячую клавишу?\n\n" +
-                "Изменения вступят в силу после нажатия «Сохранить». Чтобы отменить сброс, закройте окно без сохранения.",
-                "Заводские настройки", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            config = new Config();
-            profile = config.Current;
-            Text = "DriftWheel   /   " + config.Active;
-            shift.Checked = profile.ShiftHorizontal;
-            LoadMotion();
-        };
-        device.SelectedIndexChanged += (_, _) => LoadMotion();
-        graph.Custom = () => curve.SelectedIndex = (int)Curve.CustomBezier;
-        curve.SelectedIndexChanged += (_, _) => Changed();
-        device.SelectedIndex = 0;
+        heading = new Font(Font, FontStyle.Bold);
+        title = new Font("Segoe UI", 17, FontStyle.Bold);
+        StartPosition = FormStartPosition.Manual;
+        Location = Screen.FromPoint(Cursor.Position).WorkingArea.Location;
+        DpiChanged += (_, _) => BeginInvoke(() => Render(page));
+        Render(Page.Motion);
     }
 
-    void ConfigurePreview() =>
-        graph.Configure(Current, device.SelectedIndex is 1 or 3, device.SelectedIndex >= 2);
-
-    void Changed()
+    TControl Put<TControl>(TControl control, int x, int y, int w, int h = 30) where TControl : Control
     {
-        if (binding) return;
-        var m = Current;
-        m.AccelTime = (double)fields[0].Value;
-        m.DecelTau = (double)fields[1].Value;
-        m.MaxSpeed = (double)fields[2].Value;
-        m.StepMultiplier = (double)fields[3].Value;
-        m.Easing = (Curve)curve.SelectedIndex;
-        ConfigurePreview();
+        control.SetBounds(x, y, w, h);
+        body.Controls.Add(control);
+        return control;
+    }
+
+    Label LabelAt(string text, int x, int y, int w, int h = 26, bool hint = false) =>
+        Put(new Label { Text = text, AutoEllipsis = true, UseMnemonic = false, Tag = hint ? "hint" : null }, x, y, w, h);
+
+    Button ActionAt(string text, int x, int y, int w, Action action, string? kind = null, int height = 38)
+    {
+        var b = Put(new Button { Text = text, Tag = kind, UseMnemonic = false, Cursor = Cursors.Hand }, x, y, w, height);
+        b.Click += (_, _) =>
+        {
+            try { action(); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "DriftWheel", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        };
+        return b;
+    }
+
+    ComboBox Choice(int x, int y, int width, string[] options, int index, Action<int> changed)
+    {
+        var combo = Put(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, x, y, width);
+        combo.Items.AddRange(options);
+        combo.SelectedIndex = index;
+        combo.SelectedIndexChanged += (_, _) => changed(combo.SelectedIndex);
+        return combo;
+    }
+
+    CheckBox Check(string text, int x, int y, int w, bool initial, Action<bool> change)
+    {
+        var box = Put(new CheckBox { Text = text, Checked = initial }, x, y, w);
+        box.CheckedChanged += (_, _) => change(box.Checked);
+        return box;
+    }
+
+    bool Confirm(string message) => MessageBox.Show(this, message, "DriftWheel",
+        MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+    void Render(Page target)
+    {
+        SuspendLayout();
+        try
+        {
+            page = target;
+            ui = Appearance.From(draft);
+            Text = "DriftWheel   /   " + selected;
+            BackColor = ui.Background;
+            body?.Dispose();
+            body = new Panel { Size = new Size(800, 662), Font = Font };
+            LabelAt("DriftWheel", 24, 16, 200, 42).Font = title;
+            void Tab(Page id, string name, int x) =>
+                ActionAt(name, x, 18, 152, () => Render(id), page == id ? "primary" : null);
+            Tab(Page.Motion, T("Прокрутка", "Scrolling"), 300);
+            Tab(Page.Profiles, T("Профили", "Profiles"), 462);
+            Tab(Page.Settings, T("Настройки", "Settings"), 624);
+            switch (page)
+            {
+                case Page.Motion: MotionPage(); break;
+                case Page.Profiles: ProfilesPage(); break;
+                case Page.Settings: SettingsPage(); break;
+            }
+            ActionAt(T("Вернуть к заводским настройкам", "Restore factory settings"), 24, 600, 316, ResetDraft);
+            ActionAt(T("Отмена", "Cancel"), 460, 600, 140, Close);
+            ActionAt(T("Сохранить", "Save"), 612, 600, 164, () => { save(draft); Close(); }, "primary");
+            ui.Style(body);
+            var scale = DeviceDpi / 96f;
+            body.Scale(new SizeF(scale, scale));
+            FitWindow(initial: !IsHandleCreated);
+            Controls.Add(body);
+            if (IsHandleCreated) ui.Title(this);
+        }
+        finally { ResumeLayout(true); }
+    }
+
+    void FitWindow(bool initial)
+    {
+        var area = Screen.FromControl(this).WorkingArea;
+        var size = SizeFromClientSize(body.Size);
+        int gap = LogicalToDeviceUnits(10);
+        area.Inflate(-gap, -gap);
+        if (size.Height > area.Height)
+            size.Width += LogicalToDeviceUnits(20);
+        size.Width = Math.Min(size.Width, area.Width);
+        size.Height = Math.Min(size.Height, area.Height);
+        // Offset the fully scaled window, not WinForms' initial 300 x 300 frame.
+        int x = initial ? area.Left + (area.Width - size.Width) / 2 - LogicalToDeviceUnits(80) : Left;
+        int y = initial ? area.Top + (area.Height - size.Height) / 2 - LogicalToDeviceUnits(64) : Top;
+        Bounds = new Rectangle(Math.Clamp(x, area.Left, area.Right - size.Width),
+            Math.Clamp(y, area.Top, area.Bottom - size.Height), size.Width, size.Height);
+    }
+
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        FitWindow(initial: true);
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        ui.Title(this);
+    }
+
+    void ResetDraft()
+    {
+        if (!Confirm(T("Сбросить все профили, привязки, исключения, язык, тему и горячую клавишу?\nИзменения применятся после сохранения.",
+            "Reset all profiles, app assignments, exceptions, language, theme and shortcut?\nChanges apply when you save."))) return;
+        draft = new Config();
+        selected = draft.Active;
+        device = 0;
+        Render(Page.Motion);
+    }
+
+    void MotionPage()
+    {
+        var p = Profile;
+        string[] names = draft.Profiles.Keys.ToArray();
+        LabelAt(T("Настраиваемый профиль", "Profile to edit"), 24, 73, 255);
+        Choice(24, 99, 250, names, Array.IndexOf(names, selected), i =>
+        {
+            selected = names[i];
+            Render(Page.Motion);
+        });
+        Choice(301, 90, 475, ui.English
+            ? ["Mouse · vertical", "Mouse · horizontal", "Touchpad · vertical", "Touchpad · horizontal"]
+            : ["Мышь · вертикаль", "Мышь · горизонталь", "Тачпад · вертикаль", "Тачпад · горизонталь"],
+            device, i => { device = i; Render(Page.Motion); });
+        var graph = Put(new Graph { Style = ui }, 301, 138, 475, 440);
+        var m = device switch { 1 => p.Horizontal, 2 => p.Touchpad, 3 => p.TouchpadHorizontal, _ => p.Mouse };
+        void UpdateGraph() => graph.Configure(m, device is 1 or 3, device >= 2);
+        LabelAt(T("Разгон", "Easing"), 24, 142, 246);
+        var curve = Choice(24, 166, 250, ui.English
+            ? ["Linear", "Ease out cubic", "Ease out quint", "Spring", "Custom Bézier"]
+            : ["Линейная", "Кубическая", "Пятая степень", "Пружина", "Своя кривая Безье"],
+            (int)m.Easing, i => { m.Easing = (Curve)i; UpdateGraph(); });
+        graph.Custom = () => curve.SelectedIndex = (int)Curve.CustomBezier;
+        void Field(string text, int y, double value, decimal min, decimal max, decimal step, Action<double> change)
+        {
+            LabelAt(text, 24, y, 250);
+            var field = Put(new NumericUpDown { Minimum = min, Maximum = max, DecimalPlaces = 2,
+                Increment = step, Value = (decimal)value }, 24, y + 23, 250);
+            field.ValueChanged += (_, _) => { change((double)field.Value); UpdateGraph(); };
+        }
+        Field(T("Время разгона, мс", "Acceleration, ms"), 208, m.AccelTime, 1, 1000, 1, v => m.AccelTime = v);
+        Field(T("Затухание τ, мс", "Decay τ, ms"), 270, m.DecelTau, 1, 2000, 1, v => m.DecelTau = v);
+        Field(T("Скорость, ед/с", "Speed, units/s"), 332, m.MaxSpeed, 120, 60000, 100, v => m.MaxSpeed = v);
+        Field(T("Множитель шага", "Step multiplier"), 394, m.StepMultiplier, .05m, 10, .05m, v => m.StepMultiplier = v);
+        Check(T("Shift → горизонталь", "Shift → horizontal"), 24, 459, 255, p.ShiftHorizontal, v => p.ShiftHorizontal = v);
+        Check(T("Сглаживание включено", "Smoothing enabled"), 24, 492, 260, p.ScrollEnabled, v => p.ScrollEnabled = v);
+        ActionAt(T("Пробный шаг", "Preview step"), 24, 536, 250, graph.Play);
+        UpdateGraph();
+    }
+
+    void SettingsPage()
+    {
+        LabelAt(T("Оформление", "Appearance"), 24, 93, 700).Font = heading;
+        LabelAt(T("Язык интерфейса", "Language"), 24, 139, 310);
+        Choice(24, 168, 350, ["Русский", "English"], ui.English ? 1 : 0,
+            i => { draft.Language = i == 0 ? "ru" : "en"; Render(Page.Settings); });
+        LabelAt(T("Тема", "Theme"), 414, 139, 310);
+        Choice(414, 168, 360, [T("Белая", "Light"), T("Тёмная", "Dark")], ui.Dark ? 1 : 0,
+            i => { draft.Theme = i == 0 ? "light" : "dark"; Render(Page.Settings); });
+        LabelAt(T("Включение и выключение прокрутки", "Toggle smooth scrolling"), 24, 237, 735).Font = heading;
+        LabelAt(T("Щёлкните в поле и нажмите сочетание с Ctrl, Alt или Shift.",
+            "Click the field and press a shortcut with Ctrl, Alt or Shift."), 24, 274, 748, 42, true);
+        var key = Put(new TextBox { ReadOnly = true, Text = draft.Hotkey,
+            AccessibleName = T("Горячая клавиша", "Shortcut") }, 24, 322, 350);
+        key.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Tab) return;
+            e.SuppressKeyPress = true;
+            if (e.Modifiers == Keys.None || e.KeyCode is Keys.Menu or Keys.ControlKey or Keys.ShiftKey) return;
+            string proposed = (e.Control ? "Ctrl+" : "") + (e.Alt ? "Alt+" : "") + (e.Shift ? "Shift+" : "") + e.KeyCode;
+            if (Hotkey.Parse(proposed) != default) key.Text = draft.Hotkey = proposed;
+        };
+        ActionAt(T("Вернуть Ctrl+Alt+P", "Restore Ctrl+Alt+P"), 414, 316, 230,
+            () => key.Text = draft.Hotkey = new Config().Hotkey);
+        LabelAt(T("Удаление приложения", "Uninstall"), 24, 417, 730).Font = heading;
+        string? path = Installation.Uninstaller();
+        LabelAt(path != null
+            ? T("Откроется мастер удаления. Настройки и журнал сохранятся.",
+                "The uninstaller will open. Settings and logs will be kept.")
+            : T("Установщик этой копии не найден. Для переносной версии закройте DriftWheel и удалите папку программы.",
+                "No uninstaller found for this copy. For a portable copy, exit DriftWheel and delete its folder."),
+            24, 451, 744, 58, true);
+        ActionAt(T("Удалить программу…", "Uninstall DriftWheel…"), 24, 520, 265, () =>
+        {
+            if (path == null || !Confirm(T("Закрыть DriftWheel без сохранения изменений и запустить мастер удаления?",
+                "Exit DriftWheel without saving and start the uninstaller?"))) return;
+            if (Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }) == null)
+                throw new InvalidOperationException(T("Не удалось запустить удаление.", "Could not start the uninstaller."));
+            exit();
+        }, "danger").Enabled = path != null;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { heading.Dispose(); title.Dispose(); }
+        base.Dispose(disposing);
     }
 }

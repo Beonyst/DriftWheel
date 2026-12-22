@@ -20,6 +20,7 @@ internal sealed class InputHook : IDisposable
     long blockedUntil;
     Config applied;
     internal bool Paused => paused;
+    internal string Effective => detector.Selected;
     internal void Toggle() => paused = !paused;
     internal void Apply(Config value) => config = value;
 
@@ -79,7 +80,7 @@ internal sealed class InputHook : IDisposable
             return false;
         }
         int delta = e.Data >> 16;
-        var profile = applied.Current;
+        var profile = applied.Profiles[detector.Selected];
         (delta, horizontal) = WheelPolicy.Route(delta, horizontal, (mods & 2) != 0, profile);
         var motion = profile.Resolve(detector.Exe, touch, horizontal);
         if (motion == null || delta == 0) { Cancel(); return false; }
@@ -90,28 +91,13 @@ internal sealed class InputHook : IDisposable
         return true;
     }
 
-    bool Register()
-    {
-        var keys = applied.Hotkey.Split('+', StringSplitOptions.TrimEntries);
-        uint mods = 0x4000;
-        foreach (var k in keys[..^1])
-        {
-            uint bit = k.ToLowerInvariant() switch { "alt" => 1u, "ctrl" => 2u, "shift" => 4u, "win" => 8u, _ => 0u };
-            if (bit == 0) return false;
-            mods |= bit;
-        }
-        return mods != 0x4000 && Enum.TryParse<Keys>(keys[^1], true, out var key)
-            && (int)key is > 0 and < 256 && RegisterHotKey(0, 1, mods, (uint)key);
-    }
-
     void Run()
     {
         bool precise = false;
         try
         {
             hook = SetWindowsHookExW(14, callback, GetModuleHandleW(0), 0);
-            if (hook == 0) { report("Не удалось установить WH_MOUSE_LL"); return; }
-            if (!Register()) report("Хоткей недоступен. Используйте меню трея.");
+            if (hook == 0) { report("WH_MOUSE_LL failed"); return; }
             using var raw = new RawSource();
             long last = Stopwatch.GetTimestamp();
             while (!stop)
@@ -119,9 +105,7 @@ internal sealed class InputHook : IDisposable
                 if (applied != config)
                 {
                     Cancel();
-                    UnregisterHotKey(0, 1);
                     applied = config;
-                    if (!Register()) report("Не удалось зарегистрировать хоткей");
                 }
                 detector.Update(GetForegroundWindow(), applied);
                 bool busy = x.Busy || y.Busy;
@@ -134,8 +118,7 @@ internal sealed class InputHook : IDisposable
                 MsgWaitForMultipleObjectsEx(0, 0, busy ? 3u : 100u, 0x04FF, 4);
                 while (PeekMessageW(out var msg, 0, 0, 0, 1))
                 {
-                    if (msg.Id == 0x312) { Toggle(); Cancel(); report(paused ? "Пауза" : "Включено"); }
-                    else DispatchMessageW(ref msg);
+                    DispatchMessageW(ref msg);
                 }
                 detector.RawPad = raw.RecentPad;
                 long now = Stopwatch.GetTimestamp();
@@ -159,7 +142,6 @@ internal sealed class InputHook : IDisposable
         {
             if (precise) timeEndPeriod(1);
             if (hook != 0) UnhookWindowsHookEx(hook);
-            UnregisterHotKey(0, 1);
         }
     }
 

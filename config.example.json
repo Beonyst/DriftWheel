@@ -1,4 +1,6 @@
 {
+  "language": "ru",
+  "theme": "light",
   "active": "default",
   "hotkey": "Ctrl\u002BAlt\u002BP",
   "games_blacklist": [
@@ -8,6 +10,8 @@
   "detect_games": true,
   "profiles": {
     "default": {
+      "target_exe": null,
+      "allow_in_games": false,
       "mouse": {
         "accel_time": 36,
         "decel_tau": 200,
@@ -71,6 +75,8 @@
       }
     },
     "soft": {
+      "target_exe": null,
+      "allow_in_games": false,
       "mouse": {
         "accel_time": 60,
         "decel_tau": 145,

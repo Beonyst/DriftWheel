@@ -35,6 +35,8 @@ public sealed record Rule(bool? ScrollEnabled = null, double? Multiplier = null,
 /// <summary>Device and axis settings for one selectable preset.</summary>
 public sealed class Profile
 {
+    public string? TargetExe { get; set; }
+    public bool AllowInGames { get; set; }
     public Motion Mouse { get; set; } = new();
     public Motion Touchpad { get; set; } = new() { AccelTime = 10, DecelTau = 26 };
     public Motion Horizontal { get; set; } = new();
@@ -62,6 +64,8 @@ public sealed class Profile
 /// <summary>Shared JSON configuration with atomic replacement.</summary>
 public sealed class Config
 {
+    public string Language { get; set; } = "ru";
+    public string Theme { get; set; } = "light";
     public string Active { get; set; } = "default";
     public string Hotkey { get; set; } = "Ctrl+Alt+P";
     public string[] GamesBlacklist { get; set; } = ["example-game.exe"];
@@ -84,6 +88,62 @@ public sealed class Config
         ["soft"] = new() { Mouse = new() { AccelTime = 60, DecelTau = 145 } }
     };
     [JsonIgnore] public Profile Current => Profiles[Active];
+
+    /// <summary>Find the foreground application's profile, falling back to the manual selection.</summary>
+    public string ProfileFor(string exe)
+    {
+        foreach (var (name, profile) in Profiles)
+            if (profile.TargetExe?.Equals(exe, StringComparison.OrdinalIgnoreCase) == true) return name;
+        return Active;
+    }
+
+    /// <summary>Create an independent copy of the selected motion settings for an application.</summary>
+    public string AddApplication(string exe, string source)
+    {
+        if (!ValidExe(exe) || Profiles.Values.Any(p => string.Equals(p.TargetExe, exe, StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException(Language == "en" ? "Select a different .exe file." : "Выберите другой EXE-файл.");
+        var original = Profiles[source];
+        string stem = exe[..^4], name = stem;
+        for (int i = 2; Profiles.ContainsKey(name); i++) name = $"{stem} ({i})";
+        Profiles.Add(name, new Profile
+        {
+            TargetExe = exe, Mouse = original.Mouse with {}, Horizontal = original.Horizontal with {},
+            Touchpad = original.Touchpad with {}, TouchpadHorizontal = original.TouchpadHorizontal with {},
+            ShiftHorizontal = original.ShiftHorizontal, HorizontalEnabled = original.HorizontalEnabled,
+            ScrollEnabled = original.ScrollEnabled
+        });
+        return name;
+    }
+
+    static bool ValidExe(string exe) => exe.Length > 4 && exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+        && exe.IndexOfAny(['/', '\\']) < 0 && !string.IsNullOrWhiteSpace(exe[..^4]);
+
+    /// <summary>Rebuild in display order so that serialization and the tray use the same order.</summary>
+    public void MoveProfile(string name, int offset)
+    {
+        var keys = Profiles.Keys.ToList();
+        int i = keys.IndexOf(name), j = i + offset;
+        if (i < 0 || j < 0 || j >= keys.Count) return;
+        keys.RemoveAt(i);
+        keys.Insert(j, name);
+        Profiles = keys.ToDictionary(key => key, key => Profiles[key]);
+    }
+
+    /// <summary>Delete any profile. Always keep an unbound fallback for unmatched applications.</summary>
+    public void RemoveProfile(string name)
+    {
+        if (!Profiles.ContainsKey(name)) return;
+        Profiles = Profiles.Where(p => p.Key != name).ToDictionary();
+        if (Active != name) return;
+        var next = Profiles.FirstOrDefault(p => p.Value.TargetExe == null).Key;
+        if (next == null)
+        {
+            next = "default";
+            for (int i = 2; Profiles.ContainsKey(next); i++) next = $"default ({i})";
+            Profiles.Add(next, new Config().Current);
+        }
+        Active = next;
+    }
     static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -95,11 +155,16 @@ public sealed class Config
     /// <summary>Reject malformed or unsafe timing values before activating a profile.</summary>
     public void Validate()
     {
-        if (!Profiles.ContainsKey("default") || !Profiles.ContainsKey(Active) ||
+        if (Language is not ("ru" or "en") || Theme is not ("light" or "dark") ||
+           !Profiles.ContainsKey(Active) || Current.TargetExe != null || Profiles.Keys.Any(string.IsNullOrWhiteSpace) ||
            GamesBlacklist.Any(string.IsNullOrWhiteSpace) || string.IsNullOrWhiteSpace(Hotkey))
-            throw new InvalidDataException("Проверьте profiles, active, games_blacklist и hotkey");
+            throw new InvalidDataException(Language == "en" ? "Check language, theme, profiles, active, games_blacklist and hotkey" :
+                "Проверьте language, theme, profiles, active, games_blacklist и hotkey");
+        var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var p in Profiles.Values)
         {
+            if (p.TargetExe is string exe && (!ValidExe(exe) || !targets.Add(exe)))
+                throw new InvalidDataException(Language == "en" ? "Invalid or duplicate target_exe" : "Некорректный или повторяющийся target_exe");
             foreach (var m in new[] { p.Mouse, p.Horizontal, p.Touchpad, p.TouchpadHorizontal }) m.Validate();
             foreach (var r in p.Apps.Values)
                 if (r.Multiplier is < .05 or > 10 || r.Inertia is < 1 or > 2000)

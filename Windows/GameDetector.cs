@@ -17,6 +17,7 @@ internal sealed class GameDetector
     Task<bool>? modules;
     Config? last;
     internal string Exe { get; private set; } = "";
+    internal volatile string Selected = "";
     internal bool RawPad;
 
     internal void Update(nint hwnd, Config config)
@@ -27,12 +28,15 @@ internal sealed class GameDetector
         process = pid;
         last = config;
         Exe = "";
+        Selected = config.Active;
         modules = null;
         if (pid <= 0) return;
         try
         {
             using var p = Process.GetProcessById(pid);
             Exe = p.ProcessName + ".exe";
+            Selected = config.ProfileFor(Exe);
+            if (GameOverride(config)) return;
             if (config.DetectGames) modules = Task.Run(() => GameModules(pid));
         }
         catch (Exception ex) { Trace.WriteLine(ex.Message); }
@@ -51,10 +55,13 @@ internal sealed class GameDetector
         return false;
     }
 
+    bool GameOverride(Config config) => Selected != config.Active && config.Profiles[Selected].AllowInGames;
+
     internal bool Allows(nint hwnd, Config config)
     {
         if (hwnd == 0 || hwnd != window || Exe == "" || config.GamesBlacklist.Contains(Exe, StringComparer.OrdinalIgnoreCase))
             return false;
+        if (GameOverride(config)) return true;
         if (config.DetectGames && (Exe.Contains("game", StringComparison.OrdinalIgnoreCase) ||
             modules is { IsCompleted: false } or { IsCompletedSuccessfully: true, Result: true })) return false;
         if (!config.SkipFullscreen || GetWindowLongW(hwnd, -16) >= 0) return true;

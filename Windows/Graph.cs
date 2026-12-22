@@ -4,6 +4,7 @@ namespace DriftWheel;
 
 internal sealed class Graph : Control
 {
+    internal Appearance Style { get; set; } = new(false, false);
     Motion motion = new();
     internal Motion Motion => motion;
     internal Action Custom = () => { };
@@ -14,6 +15,7 @@ internal sealed class Graph : Control
     bool horizontal, touchpad;
     static readonly string[] Items = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
         "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+    static readonly string[] Months = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.MonthNames;
     static readonly Brush[] Colors = [Brushes.RoyalBlue, Brushes.Teal, Brushes.DarkOrange, Brushes.MediumSlateBlue];
     float S => Width / 475f;
     static PointF Pt(double x, double y) => new(25 + 425 * (float)x, 147 - 99 * (float)y);
@@ -64,10 +66,12 @@ internal sealed class Graph : Control
         g.ScaleTransform(S, S);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using var font = new Font("Segoe UI", 14, GraphicsUnit.Pixel);
-        using var blue = new Pen(Color.RoyalBlue, 3);
-        using var green = new Pen(Color.Teal, 3);
-        g.DrawString("Разгон   ·   тяните точки для настройки Безье", font, Brushes.MidnightBlue, 20, 12);
-        for (int i = 0; i <= 4; i++) g.DrawLine(Pens.Gainsboro, Pt(0, i / 4d), Pt(1, i / 4d));
+        using var blue = new Pen(Style.Dark ? Color.CornflowerBlue : Color.RoyalBlue, 3);
+        using var green = new Pen(Style.Dark ? Color.Turquoise : Color.Teal, 3);
+        using var ink = new SolidBrush(Style.Ink);
+        using var grid = new Pen(Style.Border);
+        g.DrawString(Style.T("Разгон   ·   тяните точки для настройки Безье", "Acceleration   ·   drag the points to edit the Bézier curve"), font, ink, 20, 12);
+        for (int i = 0; i <= 4; i++) g.DrawLine(grid, Pt(0, i / 4d), Pt(1, i / 4d));
         g.DrawLine(Pens.SlateGray, Pt(0, 0), A);
         g.DrawLine(Pens.SlateGray, Pt(1, 1), B);
         g.DrawLines(blue, Enumerable.Range(0, 201).Select(i => Pt(i / 200d, ScrollEngine.Ease(Motion, i / 200d))).ToArray());
@@ -76,8 +80,8 @@ internal sealed class Graph : Control
         demo.Push(120, Motion);
         double span = Motion.AccelTime + 4 * Motion.DecelTau;
         double peak = Math.Min(Motion.MaxSpeed, demo.PreviewSpeed(Motion.AccelTime));
-        g.DrawString($"v(t)   ·   {peak:F0} ед/с   ·   0–{span:F0} мс", font, Brushes.MidnightBlue, 20, 168);
-        g.DrawLine(Pens.Gainsboro, 25, 275, 450, 275);
+        g.DrawString($"v(t)   ·   {peak:F0} {Style.T("ед/с", "units/s")}   ·   0–{span:F0} {Style.T("мс", "ms")}", font, ink, 20, 168);
+        g.DrawLine(grid, 25, 275, 450, 275);
         g.DrawLines(green, Enumerable.Range(0, 426).Select(i =>
             new PointF(25 + i, 275 - 70 * (float)(Math.Min(Motion.MaxSpeed, demo.PreviewSpeed(span * i / 425)) / peak))).ToArray());
         if (clock.Enabled && simulated <= span)
@@ -92,10 +96,13 @@ internal sealed class Graph : Control
 
     void DrawPreview(Graphics g, Font font)
     {
-        g.DrawString(horizontal ? "Прокрутка вправо →" : "Прокрутка вниз ↓", font, Brushes.MidnightBlue, 20, 286);
+        using var ink = new SolidBrush(Style.Ink);
+        using var fill = new SolidBrush(Style.Surface);
+        using var background = new SolidBrush(Style.Background);
+        g.DrawString(horizontal ? Style.T("Прокрутка вправо →", "Scroll right →") : Style.T("Прокрутка вниз ↓", "Scroll down ↓"), font, ink, 20, 286);
         var viewport = new Rectangle(25, 312, 425, 114);
         g.SetClip(viewport);
-        g.FillRectangle(Brushes.AliceBlue, viewport);
+        g.FillRectangle(background, viewport);
         int stride = horizontal ? 120 : 38;
         for (int i = 0; i < 5; i++)
         {
@@ -106,15 +113,15 @@ internal sealed class Graph : Control
             int y = viewport.Y + (horizontal ? 0 : position);
             if (horizontal)
             {
-                g.FillRectangle(Brushes.White, x + 4, y + 6, 112, 102);
+                g.FillRectangle(fill, x + 4, y + 6, 112, 102);
                 g.FillRectangle(accent, x + 4, y + 6, 112, 48);
-                g.DrawString(Items[index], font, Brushes.MidnightBlue, x + 13, y + 68);
+                g.DrawString(Style.English ? Months[index] : Items[index], font, ink, x + 13, y + 68);
             }
             else
             {
-                g.FillRectangle(Brushes.White, x + 4, y + 2, 417, 34);
+                g.FillRectangle(fill, x + 4, y + 2, 417, 34);
                 g.FillEllipse(accent, x + 16, y + 12, 14, 14);
-                g.DrawString(Items[index], font, Brushes.MidnightBlue, x + 42, y + 10);
+                g.DrawString(Style.English ? Months[index] : Items[index], font, ink, x + 42, y + 10);
                 g.FillRectangle(accent, x + 160, y + 16, 42 + (index * 71 % 192), 6);
             }
         }

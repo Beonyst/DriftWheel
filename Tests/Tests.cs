@@ -4,6 +4,70 @@ namespace DriftWheel;
 public class Tests
 {
     [Fact]
+    public void AppProfileSwitchesAndFallsBack()
+    {
+        var c = new Config();
+        var name = c.AddApplication("Sample.EXE", "default");
+        var p = c.Profiles[name];
+        p.Mouse.DecelTau = 75;
+        p.AllowInGames = true;
+        Assert.Equal(name, c.ProfileFor("sample.exe"));
+        Assert.Equal(200, c.Current.Mouse.DecelTau);
+        c.Active = "soft";
+        Assert.Equal("soft", c.ProfileFor("other.exe"));
+        Assert.Equal(name, c.ProfileFor("SAMPLE.EXE"));
+        Assert.Throws<ArgumentException>(() => c.AddApplication("Sample.exe", "soft"));
+        Assert.Throws<ArgumentException>(() => c.AddApplication("file.txt", "soft"));
+        c.RemoveProfile(name);
+        Assert.Equal("soft", c.ProfileFor("sample.exe"));
+    }
+
+    [Fact]
+    public void OrderedProfileRoundTrip()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            var c = new Config { Language = "en", Theme = "dark", Hotkey = "Ctrl+Shift+F8" };
+            string game = c.AddApplication("game.exe", "soft");
+            c.Profiles[game].AllowInGames = true;
+            c.MoveProfile(game, -1);
+            c.MoveProfile("default", 1);
+            c.Save(path);
+            var loaded = Config.Load(path);
+            Assert.Equal(new[] { game, "default", "soft" }, loaded.Profiles.Keys);
+            Assert.True(loaded.Profiles[loaded.ProfileFor("game.exe")].AllowInGames);
+            Assert.Equal(("en", "dark", "Ctrl+Shift+F8"), (loaded.Language, loaded.Theme, loaded.Hotkey));
+            loaded.RemoveProfile("default");
+            loaded.Save(path);
+            Assert.Equal("soft", Config.Load(path).Active);
+            loaded.RemoveProfile("soft");
+            loaded.Save(path);
+            Assert.Equal(200, Config.Load(path).Current.Mouse.DecelTau);
+            Assert.Equal(game, loaded.ProfileFor("game.exe"));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void OldConfigAndInvalidBindings()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """{"active":"default","profiles":{"default":{"mouse":{"decel_tau":85}}}}""");
+            var c = Config.Load(path);
+            Assert.Equal(("ru","light",85d), (c.Language,c.Theme,c.Current.Mouse.DecelTau));
+            var name = c.AddApplication("abc.exe", c.Active);
+            c.Active = name;
+            Assert.Throws<InvalidDataException>(() => c.Validate());
+            c.Active = "default";
+            c.Profiles["other"] = new Profile { TargetExe = "ABC.exe" };
+            Assert.Throws<InvalidDataException>(() => c.Validate());
+        }
+        finally { File.Delete(path); }
+    }
+    [Fact]
     public void BlockedSendDoesNotLoseNextNotch()
     {
         using var started = new ManualResetEventSlim();
