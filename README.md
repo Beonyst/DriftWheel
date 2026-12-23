@@ -2,7 +2,7 @@
 
 [![Latest release](https://img.shields.io/github/v/release/Beonyst/DriftWheel)](https://github.com/Beonyst/DriftWheel/releases/latest)
 [![Windows x64](.github/windows-x64.svg)](https://github.com/Beonyst/DriftWheel/releases/latest/download/DriftWheel-Setup-x64.exe)
-[![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md)
+[![License MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE.md)
 
 <a id="russian"></a>
 
@@ -180,7 +180,7 @@ dotnet run --project Linux -- /dev/input/eventN ./config.json
 - [ ] Измерить нагрузку при непрерывной прокрутке.
 - [ ] Проверить Linux с реальной мышью и uinput.
 
-[Участие](CONTRIBUTING.md) · [Правила общения](CODE_OF_CONDUCT.md) · [Безопасность](SECURITY.md) · [Лицензия MIT](LICENSE.md)
+[Участие](CONTRIBUTING.md) · [Правила общения](CODE_OF_CONDUCT.md) · [Безопасность](SECURITY.md) · [Лицензия MITNC-1.0](LICENSE.md#russian)
 
 ---
 
@@ -222,4 +222,4 @@ In **Profiles**, select a source profile, then choose a running process or brows
 dotnet driftwheel-linux.dll /dev/input/eventN config.example.json
 ```
 
-[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [MIT license](LICENSE.md)
+[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [MITNC-1.0 license](LICENSE.md)
